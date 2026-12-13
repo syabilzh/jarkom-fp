@@ -467,6 +467,45 @@ Pastikan counter `PACKETS` pada rule drop bertambah (`> 0`) dan log dengan prefi
 
 ---
 
+## ⚠️ Reminder Hari H Praktikum (Bagian B - Lab Fisik)
+
+Hal-hal berikut **tidak bisa langsung copy-paste** dari hasil GNS3 dan wajib dicek/disesuaikan saat implementasi di RouterBOARD fisik dan PC lab:
+
+### 1. Edit File `.rsc` Sebelum `/import`
+* **Hapus 5 baris `/interface ethernet ... disable-running-check=no`** di paling atas `R1.rsc`, `R2.rsc`, dan `R3.rsc`. Parameter ini khusus MikroTik CHR (GNS3) dan akan bikin `/import` gagal/error di RouterBOARD fisik.
+* **Ganti MAC Address SRV-Yan di `R3.rsc`** dengan MAC Address milik **VM Ubuntu** (cek di Ubuntu pakai `ip -br link`), bukan MAC container GNS3 dan bukan MAC port LAN laptop host.
+* **Hindari bentrok IP `ether5` (Backbone):** Karena `ether5` sudah dipasang manual duluan untuk remote lewat switch Mercusys, hapus/komentari (`#`) baris `/ip address add ... interface=ether5` di file `.rsc` sebelum `/import` agar tidak error *already have such address*.
+
+### 2. Setup Awal RouterBOARD & Jaringan Backbone
+* **Reset bersih tanpa default config:** Saat reset masing-masing RouterBOARD, gunakan:
+  ```routeros
+  /system reset-configuration no-defaults=yes skip-backup=yes
+  ```
+  *(Bisa juga di reset pake pinhole di mikrotiknya i think).*
+  *(Kalau tidak pakai `no-defaults=yes`, bridge dan firewall bawaan pabrik bakal bentrok dengan config kita).*
+* **Laptop Manajemen:** Set IP statis ke `192.188.2.164/27` (tanpa gateway) dan colok ke switch Mercusys. Gunakan Winbox (tab **Neighbors → MAC Address**) jika IP belum terbaca.
+* **Uplink WAN ITS:** Colok kabel ethernet WAN ruang LP2 ke **`R1 ether4`**.
+
+### 3. SRV-Yan (VM Ubuntu vs Alpine GNS3)
+* **Laptop Terpisah:** VM Ubuntu SRV-Yan wajib dijalankan di laptop kelompok yang **berbeda** dari laptop manajemen MikroTik.
+* **Wajib Mode Bridged ke Ethernet Fisik:** Di VMware (*Virtual Network Editor → VMnet0*) atau VirtualBox (*Adapter 1*), jangan biarkan *Automatic*. Kunci *Bridged to* ke adapter **Ethernet / USB-to-LAN fisik** yang dicolok ke `R3 ether1`.
+* **Renew IP di Ubuntu:** Setelah kabel dicolok, paksa minta IP baru agar dapat `192.188.2.130`:
+  ```bash
+  sudo dhclient -r && sudo dhclient
+  ip -br addr
+  ```
+* **Beda Lokasi Config BIND & NGINX:** Di Ubuntu tidak pakai `/root/` + `tmux`, melainkan:
+  * BIND: `/etc/bind/named.conf.options` (tambahkan `forwarders { 1.1.1.1; 8.8.8.8; };`), `/etc/bind/named.conf.local`, dan `/etc/bind/db.netics.org` → restart dengan `sudo systemctl restart named`.
+  * NGINX: taruh `index.html` di `/var/www/html/index.html` → restart dengan `sudo systemctl restart nginx`.
+  * SSH: pastikan service menyala (`sudo systemctl start ssh`) dan ingat username + password Ubuntu-nya untuk tes SSH dari RhodesIsland.
+* **Matikan Firewall Ubuntu (jika menghalangi):** Jalankan `sudo ufw disable` jika layanan DNS/HTTP/SSH tidak bisa diakses padahal routing sudah tembus.
+
+### 4. PC Client Lab (PC LP)
+* **Pastikan Mode DHCP:** PC lab bekas kelas lain sering masih terpasang IP statis. Cek pengaturan network adapter dan pastikan **Obtain IP & DNS automatically**, lalu renew (`ipconfig /release && ipconfig /renew` di Windows, atau `sudo dhclient -r && sudo dhclient` di Linux).
+* **Waspada Windows Firewall saat Tes Ping:** Jika PC client (misal **Ursus**) pakai Windows dan gagal di-ping dari RhodesIsland/Laterano padahal firewall MikroTik sudah benar, matikan sementara **Windows Defender Firewall** pada PC tersebut karena default Windows memblokir ICMP.
+
+---
+
 ## ✅ Checklist Verifikasi
 
 - [ ] **Backbone:** `R1`, `R2`, dan `R3` dapat saling ping melalui `192.188.2.161–.163`.
