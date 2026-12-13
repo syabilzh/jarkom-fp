@@ -16,6 +16,7 @@ Notes:
 - PC lain bisa pake PC Lab/Laptop bebas tergantung hari-h nya gimana
 - SRV-Yan laptop Fateh
 - Winbox di laptop Dilil
+- port ether nya SAMAIN PERSIS biar confignya tinggal import
 
 ### Laptop 1 (Manajemen)
 - [ ] Sudah install **Winbox**.
