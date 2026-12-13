@@ -29,6 +29,12 @@ Dokumentasi lengkap rancangan jaringan, pembagian subnet VLSM (`192.188.0.0/22`)
 
 ---
 
+## 🔌 Gambar Topologi
+
+<img width="1101" height="706" alt="image" src="https://github.com/user-attachments/assets/fe6acb9f-f427-4312-acaa-6ae9d2d297cb" />
+
+---
+
 ## 🔌 Pemetaan Port & Topologi
 
 Topologi menggunakan skema *full triangle* antar tiga router (`R1`, `R2`, `R3`) yang juga terhubung ke sebuah *unmanaged switch* (`SW-Backbone`) untuk manajemen jaringan.
