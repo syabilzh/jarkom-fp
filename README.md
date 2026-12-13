@@ -77,7 +77,7 @@ Rentang blok induk `192.188.0.0/22` mencakup `192.188.0.0` hingga `192.188.3.255
 
 ---
 
-## 💻 Bagian A: Konfigurasi di GNS3
+## A: Konfigurasi di GNS3
 
 ### 1. Setup Awal, Identitas & IP Address
 
@@ -355,6 +355,93 @@ Jalankan di masing-masing router (`R1`, `R2`, `R3`) untuk menyimpan backup biner
 /export file=R1-config
 /file print
 ```
+
+## A.2: Pengujian Firewall & Layanan (Chain Forward)
+
+### 1. Prasyarat: Menyalakan SSH Server di SRV-Yan (GNS3 / Alpine Linux)
+
+Jalankan perintah berikut di terminal **SRV-Yan** agar layanan SSH aktif di port 22 sebelum pengujian firewall dilakukan.
+
+> **Catatan DNS:** Jika `apk update` gagal karena error DNS (`bad address` / `temporary error`), tambahkan DNS sementara terlebih dahulu:
+> ```bash
+> echo "nameserver 8.8.8.8" >> /etc/resolv.conf
+> ```
+
+```bash
+# 1. Update index & install openssh-server (sekalian sinkronkan paket yang bentrok versi)
+apk update
+apk add openssh-server 
+
+# kalo ^ error, jalanin yg ini
+apk add --upgrade openssh-server openssh-client-common openssh-client-default
+
+# 2. Generate host key & salin ke /root
+ssh-keygen -A
+cp /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub /root/
+
+# 3. Buat file konfigurasi /root/sshd_config
+cat > /root/sshd_config << 'EOF'
+Port 22
+ListenAddress 0.0.0.0
+HostKey /root/ssh_host_rsa_key
+HostKey /root/ssh_host_ed25519_key
+PidFile /root/sshd.pid
+PermitRootLogin yes
+PasswordAuthentication yes
+EOF
+
+# 4. Set password root (ganti "test" sesuai keinginan)
+echo "root:test" | chpasswd
+
+# 5. Jalankan sshd di background (atau tambah flag -D jika dijalankan di pane tmux)
+/usr/sbin/sshd -f /root/sshd_config
+
+# 6. Verifikasi sshd sudah berjalan
+ps aux | grep sshd
+```
+
+> **Troubleshooting cepat:**
+> * Jika `curl http://www.netics.org` menghasilkan `403 Forbidden`, buka izin direktori `/root`:
+>   ```bash
+>   chmod 755 /root && chmod 644 /root/index.html
+>   ```
+> * Jika `sshd` menolak jalan karena izin key terlalu terbuka, jalankan `chmod 600 /root/ssh_host_*_key`.
+
+---
+
+### 2. Daftar Command Pengujian per Client
+
+Jalankan perintah berikut pada masing-masing client, lalu cocokkan hasilnya dengan kolom **Hasil Seharusnya** *(tekan `Ctrl + C` untuk menghentikan `ssh` yang hang/timeout)*:
+
+| Jalankan di | Command | Menguji Policy | Hasil Seharusnya |
+| :--- | :--- | :--- | :--- |
+| **Ursus** | `nslookup www.netics.org` | Rule No. 1 (DNS) | **Berhasil** (resolve ke `192.188.2.130`) |
+| **Ursus** | `curl http://www.netics.org` | Rule No. 1 (HTTP) | **Berhasil** (muncul halaman HTML SRV-Yan) |
+| **Ursus** | `ping -c 3 192.188.2.130` | Rule No. 1 (ICMP) | **Berhasil** (reply) |
+| **Ursus** | `ssh root@192.188.2.130` | Rule No. 3 (Drop SSH) | **Gagal / Timeout** (hang, tidak muncul prompt) |
+| **Ursus** | `ping -c 3 <IP_RhodesIsland>` | Rule No. 4 (Drop Ursus) | **Gagal / 100% packet loss** |
+| **Ursus** | `ping -c 3 8.8.8.8` | Rule No. 4 (Drop Ursus) | **Gagal / 100% packet loss** |
+| **Ursus** | `ping -c 3 192.188.1.1` | Cek Gateway Sendiri | **Berhasil** (masuk chain `input`, bukan `forward`) |
+| **RhodesIsland** | `ssh root@192.188.2.130` | Rule No. 2 (SSH) | **Berhasil** (muncul prompt fingerprint/password) |
+| **RhodesIsland** | `ping -c 3 <IP_Ursus>` | Rule No. 5 (Ke Ursus) | **Berhasil** (reply via `established,related`) |
+| **Laterano** | `ssh root@192.188.2.130` | Rule No. 3 (Drop SSH) | **Gagal / Timeout** |
+| **Laterano** | `ping -c 3 <IP_Ursus>` | Rule No. 5 (Ke Ursus) | **Berhasil** (reply via `established,related`) |
+
+---
+
+### 3. Verifikasi Counter & Log Firewall (R2 dan R3)
+
+Jalankan di terminal **R2** dan **R3** setelah pengujian di atas selesai:
+
+```routeros
+# Cek jumlah paket (packets/bytes) yang tertangkap tiap rule
+/ip firewall filter print stats
+
+# Cek log paket yang di-drop (R2: DROP-URSUS, R3: DROP-SRVYAN)
+/log print where message~"DROP"
+```
+
+Pastikan counter `PACKETS` pada rule drop bertambah (`> 0`) dan log dengan prefix `DROP-URSUS` (di R2) serta `DROP-SRVYAN` (di R3) tercatat.
 
 ---
 
