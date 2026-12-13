@@ -8,6 +8,15 @@ Sesuai ketentuan Bagian B, kelompok menggunakan **2 laptop berbeda**:
 
 ## 🎒 Persiapan Sebelum Masuk Lab (Saat Masih Ada Wi-Fi)
 
+### Siapkan Topologi Fisik
+
+<img width="1101" height="706" alt="image" src="https://github.com/user-attachments/assets/58b8ba03-67c9-40d6-9d2c-824f2eafb3bc" />
+
+Notes: 
+- PC lain bisa pake PC Lab/Laptop bebas tergantung hari-h nya gimana
+- SRV-Yan laptop Fateh
+- Winbox di laptop Dilil
+
 ### Laptop 1 (Manajemen)
 - [ ] Sudah install **Winbox**.
 - [ ] File `R1.rsc`, `R2.rsc`, dan `R3.rsc` sudah siap di Desktop dan sudah dibersihkan:
